@@ -161,3 +161,26 @@ fn a_nodes_inner_and_bytes() {
     let (a, b) = bold.unwrap();
     assert_eq!(&src[d.byte(a)..d.byte(b)], "жир");
 }
+
+#[test]
+fn a_fence_closed_by_as_many_backticks() {
+    let out = h("a\n\n````lua\nx = 1\n```\ny\n````\n\nb");
+    assert!(out.contains("<pre><code data-lang=\"lua\" class=\"language-lua\">x = 1\n```\ny</code></pre>"), "{out}");
+    assert!(!out.contains("`</"), "{out}");
+    let q = h("> ````jass\n> call X()\n> ```\n> ````\nafter");
+    assert!(q.contains("language-jass\">call X()\n```\n</code>") || q.contains("language-jass\">call X()\n```</code>"), "{q}");
+}
+
+#[test]
+fn a_link_with_no_text_named_by_what_it_links_to() {
+    let id = "6b123c90d9f313a70224ae74";
+    let src = format!("## Loops\n[]({}) [](/post/{id}#if) [](#loops) [](https://x.org) [](/post/{id}x)", format!("/post/{id}"));
+    assert_eq!(empty_links(&src), [(id.to_string(), String::new()), (id.to_string(), "if".to_string())]);
+    let mut o = html::Opts::default();
+    o.links.insert(id.into(), "boolean".into());
+    o.links.insert(format!("{id}#if"), "Statements › If".into());
+    let out = html::html(&src, &o);
+    assert!(out.contains(&format!("<a href=\"/post/{id}\">boolean</a>")), "{out}");
+    assert!(out.contains("Statements › If</a>") && out.contains("href=\"#loops\">Loops</a>"), "{out}");
+    assert!(out.contains(">https://x.org</a>"), "{out}");
+}

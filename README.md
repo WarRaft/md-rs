@@ -51,7 +51,8 @@ Blocks, at a line's start:
   argument), `bug`, `patch`, `event`, `async`, `pure`, `commonai`. No
   title: the kind's name (`CALLOUTS`, in ru, en, zh).
 - ```` ```lang ```` … ```` ``` ````: a code block (in a quote too, its
-  lines each after `> `).
+  lines each after `> `), closed by as many backticks as it opened with
+  (````` ````lang ````` … ````` ```` `````: ```` ``` ```` in it is its text).
 - `<math>` and `</math>` each a line of its own: a formula (LaTeX's math).
 - `<include>https://warraft.org/post/<id>#heading</include>` (or
   `/post/<id>…`) a line of its own: another post's section, by its
@@ -71,7 +72,9 @@ Blocks, at a line's start:
 Inline: `**bold**`, `*italic*` and `_italic_` (not inside a word),
 `__underline__`, `~~strike~~`, `||spoiler||`, `` `code` `` (any number of
 backticks), `***both***`; `\` before a mark: the mark as itself;
-`[text](url)`; `[[Title]]`, `[[Title#Heading]]`, `[[#Heading]]`, each with
+`[text](url)`, `[](url)` (Writerside's: named by what it links to: a
+post its title, `› the heading's words` with an anchor; `#heading` its
+words; any other its address); `[[Title]]`, `[[Title#Heading]]`, `[[#Heading]]`, each with
 `|text` (a post by its title); `<math>x^2</math>`; bare `https://…` and
 `<https://…>` (a trailing `.,:;"')]!?` not its); `#tag`; `@name`, `<@id>`.
 
@@ -85,6 +88,9 @@ a string (the same elements and classes, the site's CSS draws it), the
 text escaped, nothing of it taken as HTML. `post` its headings' links
 (`/post/<id>#…`), `wiki` its wiki links' posts (a title in lower case →
 an id; `wikis(text)` names them; one not there: `span.wiki.missing`),
+`links` what its links with no text to other posts show (`post_key` →
+title › heading; `empty_links(text)` names them; the site's
+`/api/links` for the page),
 `lang` callouts' names. Not drawn (the page's JavaScript does): code's
 colours, the names code links, diagrams (a code block), an include's
 part (a link to it), formulas (their TeX), callouts' icons.

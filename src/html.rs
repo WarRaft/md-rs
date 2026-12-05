@@ -5,7 +5,7 @@
 //! colours and the names code links, diagrams (a code block), an
 //! include's part (a link to it), formulas (their TeX), callouts' icons.
 
-use crate::{CALLOUTS, Kind, Node, Part, headings, parse, slug};
+use crate::{CALLOUTS, Kind, Node, Part, headings, parse, post_key, post_of, slug};
 use std::collections::HashMap;
 
 fn esc(s: &str) -> String {
@@ -25,14 +25,19 @@ pub struct Opts<'a> {
     pub lang: &'a str,
     pub post: &'a str,
     pub wiki: HashMap<String, String>,
+    /// Links with no text to other posts: what they show (`post_key` →
+    /// the post's title › the heading's words; none: the address).
+    pub links: HashMap<String, String>,
 }
 
 /// A text as HTML, md-dom.mjs's `render`'s: its parts' elements, the marks
 /// gone, its text escaped, links only to http(s) and the site's own.
 pub fn html(src: &str, o: &Opts) -> String {
     let (doc, chars) = parse(src);
-    let ids = headings(&doc, &chars).into_iter().rev().map(|h| h.id).collect();
-    let mut r = Render { s: chars, o, ids };
+    let hs = headings(&doc, &chars);
+    let words = hs.iter().filter(|h| !h.id.is_empty()).map(|h| (h.id.clone(), h.words.trim().to_string())).collect();
+    let ids = hs.into_iter().rev().map(|h| h.id).collect();
+    let mut r = Render { s: chars, o, ids, words };
     format!("<div class=\"md\">{}</div>", r.add(&doc))
 }
 
@@ -41,6 +46,8 @@ struct Render<'a> {
     o: &'a Opts<'a>,
     /// The headings' ids, the next last.
     ids: Vec<String>,
+    /// Its headings' words by their ids.
+    words: HashMap<String, String>,
 }
 
 impl Render<'_> {
@@ -155,7 +162,16 @@ impl Render<'_> {
             }
             Kind::Link { href } | Kind::Url { href } => {
                 let inner = self.add(n);
-                self.link(href, &inner, "")
+                if !n.parts.iter().all(|p| matches!(p, Part::Mark(..))) {
+                    return self.link(href, &inner, "");
+                }
+                // No text (Writerside's `[](x.md)`): what it links to named.
+                let named = match (href.strip_prefix('#'), post_of(href)) {
+                    (Some(a), _) => self.words.get(&slug(a)).cloned(),
+                    (_, Some((id, anchor))) => self.o.links.get(&post_key(&id, &anchor)).cloned(),
+                    _ => None,
+                };
+                self.link(href, &esc(&named.filter(|w| !w.is_empty()).unwrap_or_else(|| href.clone())), "")
             }
             Kind::Include { id, anchor } => {
                 let href = format!("/post/{id}{}", if anchor.is_empty() { String::new() } else { format!("#{anchor}") });

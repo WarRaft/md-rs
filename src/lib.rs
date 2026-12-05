@@ -322,7 +322,6 @@ fn inline(s: &Src, from: usize, to: usize) -> Vec<Part> {
         if c == '['
             && let Some(close) = s.find("](", i + 1)
             && let Some(end) = s.find(")", close + 2)
-            && close > i + 1
             && end > close
             && end < to
             && !s.slice(i + 1, close).contains('[')
@@ -746,20 +745,22 @@ fn blocks(s: &Src, from: usize, to: usize, quotes: bool, top: bool) -> Vec<Part>
     };
     while k < ls.len() {
         let (a, b) = ls[k];
-        // A code block: ```lang, its lines, ```.
-        if s.starts(a, "```")
-            && let Some(close) = s.find("```", a + 3).filter(|&c| c + 3 <= to)
+        // A code block: ```lang, its lines, ``` (as many backticks as it
+        // opened with, or more: ```` lets ``` be its text).
+        let n = s.run(a, '`');
+        if n >= 3
+            && let Some(close) = s.find(&"`".repeat(n), a + n).filter(|&c| c + n <= to)
         {
-            let first = s.slice(a + 3, b.min(close));
+            let first = s.slice(a + n, b.min(close));
             let lang = if close > b && lang_ok(&first, false) { first } else { String::new() };
-            let body = a + 3 + if lang.is_empty() { 0 } else { lang.chars().count() + 1 };
+            let body = a + n + if lang.is_empty() { 0 } else { lang.chars().count() + 1 };
             let mut p = vec![Part::Mark(a, body)];
             if close > body {
                 p.push(Part::Text(body, close));
             }
-            p.push(Part::Mark(close, close + 3));
-            parts.push(node(Kind::Codeblock { lang }, a, close + 3, p));
-            on_from(&mut parts, &mut k, close + 3);
+            p.push(Part::Mark(close, close + n));
+            parts.push(node(Kind::Codeblock { lang }, a, close + n, p));
+            on_from(&mut parts, &mut k, close + n);
             continue;
         }
         if let Some((id, anchor, end)) = include_at(s, a, b) {
@@ -822,13 +823,15 @@ fn blocks(s: &Src, from: usize, to: usize, quotes: bool, top: bool) -> Vec<Part>
                     q.parts.push(node(Kind::CalloutTitle { kind }, t, qb, inline(s, t, qb)));
                     first = false;
                 } else if s.starts(m, "```") {
-                    // A code block in it: its lines each after its `> `.
+                    // A code block in it: its lines each after its `> `,
+                    // closed by as many backticks as it opened with.
+                    let fence = "`".repeat(s.run(m, '`'));
                     let is_q = |i: usize| i < ls.len() && quoted(s, ls[i]);
                     let mut e = k + 1;
-                    while is_q(e) && !s.starts((ls[e].0 + 2).min(ls[e].1), "```") {
+                    while is_q(e) && !s.starts((ls[e].0 + 2).min(ls[e].1), &fence) {
                         e += 1;
                     }
-                    let lang = s.slice(m + 3, qb);
+                    let lang = s.slice(m + fence.len(), qb);
                     let lang_fits = lang_ok(&lang, true);
                     if !is_q(e) || !lang_fits || e == k + 1 {
                         q.parts.push(Part::Mark(qa, m));
@@ -1040,6 +1043,47 @@ pub fn headings(root: &Node, chars: &[char]) -> Vec<Heading> {
             ids.push(id.clone());
         }
         out.push(Heading { level, words, id, from: n.from, to: n.to, top: depth == 1 });
+    });
+    out
+}
+
+/// A post's address (`/post/<id>`, the site's own `https://warraft.org/post/<id>`),
+/// `#heading` or not: its id and the heading's anchor (decoded).
+pub fn post_of(href: &str) -> Option<(String, String)> {
+    let path = href.strip_prefix("https://warraft.org").unwrap_or(href);
+    let rest = path.strip_prefix("/post/")?;
+    let id: String = rest.chars().take(24).collect();
+    if id.len() != 24 || !id.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        return None;
+    }
+    let anchor = match &rest[24..] {
+        "" => String::new(),
+        r => {
+            let a = r.strip_prefix('#')?;
+            percent_decode(a).unwrap_or_else(|| a.to_string())
+        }
+    };
+    Some((id, anchor))
+}
+
+/// The key a link to another post is named by (`Opts::links`): its id,
+/// `id#anchor` with a heading.
+pub fn post_key(id: &str, anchor: &str) -> String {
+    if anchor.is_empty() { id.to_string() } else { format!("{id}#{anchor}") }
+}
+
+/// The links with no text of a text to other posts (`[](/post/<id>#h)`:
+/// shown as that post's title › heading): their ids and anchors, each once.
+pub fn empty_links(src: &str) -> Vec<(String, String)> {
+    let mut out: Vec<(String, String)> = Vec::new();
+    parse(src).0.each(&mut |n, _| {
+        if let Kind::Link { href } = &n.kind
+            && n.parts.iter().all(|p| matches!(p, Part::Mark(..)))
+            && let Some(l) = post_of(href)
+            && !out.contains(&l)
+        {
+            out.push(l);
+        }
     });
     out
 }
