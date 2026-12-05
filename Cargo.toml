@@ -1,0 +1,14 @@
+[package]
+name = "md-rs"
+version = "0.1.0"
+edition = "2024"
+description = "WarRaft's Markdown (Discord's, with the site's additions): a parser whose tree knows where each part is, and its HTML."
+license = "MIT"
+
+[lib]
+name = "md"
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
