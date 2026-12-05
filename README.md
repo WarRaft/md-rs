@@ -5,9 +5,16 @@ tree knows where each part is in the text (so one parse serves a post
 shown, its marks gone, and an editor, its marks dimmed), and the HTML of
 it as the site's page draws it.
 
-Used by [website-rs](../website-rs): a post's page has its text as HTML
-before the page's JavaScript runs (search engines, readers without
-scripts); a heading's anchor (`slug`) for `<include>`.
+Used by [website-rs](../website-rs), its only reading of a text: a
+post's elements (`<title>`, `<tags>` …) and mentions, a translation's
+units and what each keeps (code, addresses, formulas, `@names`), a
+book's contents, an `<include>`'s section, the code checked and the
+names it has, a description's words, and a post's page as HTML before
+its JavaScript runs (search engines, readers without scripts).
+
+`Doc::new(text)`: the tree with its positions as the text's bytes too
+(`byte`), `headings()` with their ids; `Node::inner` (what's between its
+marks), `Node::each` (every node, in order).
 
 ## The source of the rules
 
@@ -83,4 +90,5 @@ colours, the names code links, diagrams (a code block), an include's
 part (a link to it), formulas (their TeX), callouts' icons.
 
 `plain(text)`: the text without its marks (a wiki link its title ›
-heading, the elements left out).
+heading, `#tag` and `@name` as shown, a table's row a line and its cells
+apart, the elements and code blocks left out).

@@ -47,8 +47,9 @@ pub enum Kind {
 }
 
 impl Kind {
-    /// md.mjs's `BLOCKS`: the newline after one is its.
-    fn block(&self) -> bool {
+    /// A block (md.mjs's `BLOCKS`; the newline after one is its), not
+    /// inline text.
+    pub fn block(&self) -> bool {
         matches!(self, Kind::Meta { .. } | Kind::Heading { .. } | Kind::Subtext | Kind::Quote | Kind::Callout { .. } | Kind::CalloutTitle { .. } | Kind::List { .. } | Kind::Item { .. } | Kind::Codeblock { .. } | Kind::Mathblock | Kind::Include { .. } | Kind::Table)
     }
 }
@@ -915,6 +916,134 @@ fn blocks(s: &Src, from: usize, to: usize, quotes: bool, top: bool) -> Vec<Part>
     parts
 }
 
+impl Node {
+    /// What's between its marks: from after those it opens with to before
+    /// those it closes with (a heading's words, a cell's content …).
+    pub fn inner(&self) -> (usize, usize) {
+        let first = self.parts.iter().position(|p| !matches!(p, Part::Mark(..)));
+        let last = self.parts.iter().rposition(|p| !matches!(p, Part::Mark(..)));
+        let start = |p: &Part| match p {
+            Part::Mark(a, _) | Part::Text(a, _) => *a,
+            Part::Node(n) => n.from,
+        };
+        let end = |p: &Part| match p {
+            Part::Mark(_, b) | Part::Text(_, b) => *b,
+            Part::Node(n) => n.to,
+        };
+        match (first, last) {
+            (Some(f), Some(l)) => (start(&self.parts[f]), end(&self.parts[l])),
+            // Marks only: the place between them.
+            _ => {
+                let at = self.parts.iter().take_while(|p| matches!(p, Part::Mark(..))).last().map_or(self.from, end);
+                (at, at)
+            }
+        }
+    }
+
+    /// Each node in it (itself first), in the text's order, with how deep it is.
+    pub fn each(&self, f: &mut impl FnMut(&Node, usize)) {
+        fn go(n: &Node, depth: usize, f: &mut impl FnMut(&Node, usize)) {
+            f(n, depth);
+            for p in &n.parts {
+                if let Part::Node(c) = p {
+                    go(c, depth + 1, f);
+                }
+            }
+        }
+        go(self, 0, f);
+    }
+}
+
+/// A text parsed, its positions as the text's bytes too (what a Rust
+/// string is cut by).
+pub struct Doc {
+    pub root: Node,
+    chars: Vec<char>,
+    bytes: Vec<usize>,
+}
+
+impl Doc {
+    pub fn new(src: &str) -> Doc {
+        let (root, chars) = parse(src);
+        let mut bytes: Vec<usize> = src.char_indices().map(|(b, _)| b).collect();
+        bytes.push(src.len());
+        Doc { root, chars, bytes }
+    }
+
+    /// A position's byte.
+    pub fn byte(&self, i: usize) -> usize {
+        self.bytes[i.min(self.bytes.len() - 1)]
+    }
+
+    /// The text from `a` to `b` (positions).
+    pub fn text(&self, a: usize, b: usize) -> String {
+        self.chars[a.min(self.chars.len())..b.min(self.chars.len())].iter().collect()
+    }
+
+    /// The text's characters.
+    pub fn chars(&self) -> &[char] {
+        &self.chars
+    }
+
+    /// A node's text without its marks.
+    pub fn words(&self, n: &Node) -> String {
+        words(n, &self.chars)
+    }
+
+    /// Its headings, in order.
+    pub fn headings(&self) -> Vec<Heading> {
+        headings(&self.root, &self.chars)
+    }
+}
+
+/// A node's text without its marks.
+fn words(n: &Node, chars: &[char]) -> String {
+    let mut out = String::new();
+    for p in &n.parts {
+        match p {
+            Part::Text(a, b) => out.extend(&chars[(*a).min(chars.len())..(*b).min(chars.len())]),
+            Part::Mark(..) => {}
+            Part::Node(c) => out += &words(c, chars),
+        }
+    }
+    out
+}
+
+/// A heading: its level (1-3), its words, its id (`slug` of its words;
+/// one met again `-2`, `-3` …; none for no words), where it is, whether
+/// it's the document's own (not in a quote or a list).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heading {
+    pub level: usize,
+    pub words: String,
+    pub id: String,
+    pub from: usize,
+    pub to: usize,
+    pub top: bool,
+}
+
+/// The headings of a tree, in order, ids as the page gives them.
+pub fn headings(root: &Node, chars: &[char]) -> Vec<Heading> {
+    let mut ids: Vec<String> = Vec::new();
+    let mut out = Vec::new();
+    root.each(&mut |n, depth| {
+        let Kind::Heading { level } = n.kind else { return };
+        let words = words(n, chars);
+        let base = slug(&words);
+        let mut id = base.clone();
+        if !base.is_empty() {
+            let mut k = 2;
+            while ids.contains(&id) {
+                id = format!("{base}-{k}");
+                k += 1;
+            }
+            ids.push(id.clone());
+        }
+        out.push(Heading { level, words, id, from: n.from, to: n.to, top: depth == 1 });
+    });
+    out
+}
+
 /// A text parsed: the document's node, and the text as its positions count.
 pub fn parse(src: &str) -> (Node, Vec<char>) {
     let s = Src(src.chars().collect());
@@ -945,7 +1074,7 @@ pub fn wikis(src: &str) -> Vec<String> {
 
 /// The text without its marks (what's read: a list's preview): its text,
 /// a wiki link without its own text as its title › heading, the post's
-/// elements left out.
+/// elements and code blocks left out.
 pub fn plain(src: &str) -> String {
     fn walk(n: &Node, s: &[char], out: &mut String) {
         for p in &n.parts {
@@ -954,7 +1083,18 @@ pub fn plain(src: &str) -> String {
                 Part::Mark(..) => {}
                 Part::Node(c) => match &c.kind {
                     Kind::Wiki { title, heading, label: false, .. } => out.push_str(&[title.as_str(), heading.as_str()].iter().filter(|w| !w.is_empty()).copied().collect::<Vec<_>>().join(" › ")),
-                    Kind::Meta { .. } => {}
+                    Kind::Meta { .. } | Kind::Codeblock { .. } => {}
+                    // As shown: `#tag`, `@name`.
+                    Kind::Hashtag { .. } | Kind::Mention { .. } => out.extend(&s[c.from..c.to]),
+                    // A row a line, its cells apart.
+                    Kind::Row => {
+                        walk(c, s, out);
+                        out.push('\n');
+                    }
+                    Kind::Cell { .. } => {
+                        walk(c, s, out);
+                        out.push(' ');
+                    }
                     _ => walk(c, s, out),
                 },
             }

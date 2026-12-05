@@ -5,7 +5,7 @@
 //! colours and the names code links, diagrams (a code block), an
 //! include's part (a link to it), formulas (their TeX), callouts' icons.
 
-use crate::{CALLOUTS, Kind, Node, Part, parse, slug};
+use crate::{CALLOUTS, Kind, Node, Part, headings, parse, slug};
 use std::collections::HashMap;
 
 fn esc(s: &str) -> String {
@@ -31,13 +31,15 @@ pub struct Opts<'a> {
 /// gone, its text escaped, links only to http(s) and the site's own.
 pub fn html(src: &str, o: &Opts) -> String {
     let (doc, chars) = parse(src);
-    let mut r = Render { s: chars, o, ids: Vec::new() };
+    let ids = headings(&doc, &chars).into_iter().rev().map(|h| h.id).collect();
+    let mut r = Render { s: chars, o, ids };
     format!("<div class=\"md\">{}</div>", r.add(&doc))
 }
 
 struct Render<'a> {
     s: Vec<char>,
     o: &'a Opts<'a>,
+    /// The headings' ids, the next last.
     ids: Vec<String>,
 }
 
@@ -49,18 +51,6 @@ impl Render<'_> {
     fn own(&self, anchor: &str) -> String {
         let post = if self.o.post.is_empty() { String::new() } else { format!("/post/{}", self.o.post) };
         format!("{post}#{anchor}")
-    }
-
-    /// A heading's words (the marks gone).
-    fn words(&self, n: &Node) -> String {
-        n.parts
-            .iter()
-            .map(|p| match p {
-                Part::Text(a, b) => self.text(*a, *b),
-                Part::Mark(..) => String::new(),
-                Part::Node(c) => self.words(c),
-            })
-            .collect()
     }
 
     fn add(&mut self, n: &Node) -> String {
@@ -122,17 +112,10 @@ impl Render<'_> {
             Kind::Heading { level } => {
                 let inner = self.add(n);
                 let h = level + 2;
-                let base = slug(&self.words(n));
-                if base.is_empty() {
+                let id = self.ids.pop().unwrap_or_default();
+                if id.is_empty() {
                     return format!("<h{h}>{inner}</h{h}>");
                 }
-                let mut id = base.clone();
-                let mut k = 2;
-                while self.ids.contains(&id) {
-                    id = format!("{base}-{k}");
-                    k += 1;
-                }
-                self.ids.push(id.clone());
                 format!("<h{h} id=\"{}\">{inner}<a class=\"anchor\" href=\"{}\">#</a></h{h}>", esc(&id), esc(&self.own(&id)))
             }
             Kind::List { ordered } => simple(if *ordered { "ol" } else { "ul" }, self.add(n)),

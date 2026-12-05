@@ -129,3 +129,35 @@ fn a_posts_elements_arent_its_text() {
     // Not at the document's level: text.
     assert!(h("> <title>x</title>").contains("&lt;title&gt;"));
 }
+
+#[test]
+fn plain_text() {
+    let p = plain("<title>T</title>\n**Bold** [[Post#Part]] [it](https://x.org) #tag @name\n```jass\ncall X()\n```\n<table>\n<tr><td>A</td><td>B</td></tr>\n<tr><td>C</td><td>D</td></tr>\n</table>");
+    assert!(p.starts_with("Bold Post › Part it #tag @name\n"), "{p}");
+    assert!(!p.contains("call X") && !p.starts_with('T'), "{p}");
+    assert!(p.contains("A B \nC D"), "{p}");
+}
+
+#[test]
+fn headings_and_their_ids() {
+    let d = Doc::new("# A\n> ## A\ntext\n## **B** x\n#  \n### Ё");
+    let hs: Vec<_> = d.headings().into_iter().map(|h| (h.level, h.words, h.id, h.top)).collect();
+    assert_eq!(hs, [(1, "A".into(), "a".into(), true), (2, "A".into(), "a-2".into(), false), (2, "B x".into(), "b-x".into(), true), (3, "Ё".into(), "ё".into(), true)]);
+    // The page's ids: the HTML's are the same.
+    let out = html::html("# A\n> ## A\n", &html::Opts::default());
+    assert!(out.contains("id=\"a\"") && out.contains("id=\"a-2\""), "{out}");
+}
+
+#[test]
+fn a_nodes_inner_and_bytes() {
+    let src = "ё **жир** x";
+    let d = Doc::new(src);
+    let mut bold = None;
+    d.root.each(&mut |n, _| {
+        if n.kind == Kind::Bold {
+            bold = Some(n.inner());
+        }
+    });
+    let (a, b) = bold.unwrap();
+    assert_eq!(&src[d.byte(a)..d.byte(b)], "жир");
+}
