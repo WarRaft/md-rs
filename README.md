@@ -53,7 +53,7 @@ readers).
   code a tag is text.
 - Post elements (`META`: `<title>`, `<tags>`, `<reply>`, `<files>`,
   `<preview>`, `<minimap>`, `<author>`, `<tags add>`, `<tags rm>`,
-  `<author add>`, `<author rm>`, `<lang>`, `<translation>`, `<native>`,
+  `<author add>`, `<author rm>`, `<lang>`, `<translation>`, `<declaration>`,
   `<map>`, `<edit>`, `<sidebar>`: a book's tree, a list inside, read by
   website-rs `series.rs`): at a line's start of the document's own level (not
   in quotes or code), `<name>` to `</name>` across lines; the rest of its
