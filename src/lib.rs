@@ -76,7 +76,7 @@ fn node(kind: Kind, from: usize, to: usize, parts: Vec<Part>) -> Part {
 const PUNCT: &str = "\\*_~`|[]()<>#-.>!@";
 
 /// md.mjs's callouts' kinds (`> [!NOTE]`), each its name when it has no title of its own: ru, en, zh.
-pub const CALLOUTS: [(&str, [&str; 3]); 12] = [
+pub const CALLOUTS: [(&str, [&str; 3]); 13] = [
     ("note", ["Заметка", "Note", "注意"]),
     ("tip", ["Совет", "Tip", "提示"]),
     ("important", ["Важно", "Important", "重要"]),
@@ -88,6 +88,7 @@ pub const CALLOUTS: [(&str, [&str; 3]); 12] = [
     ("event", ["Событие", "Event", "事件"]),
     ("async", ["Асинхронно", "Async", "异步"]),
     ("pure", ["Чистая функция", "Pure function", "纯函数"]),
+    ("effect", ["Эффект", "Effect", "副作用"]),
     ("commonai", ["Только common.ai", "common.ai only", "仅 common.ai"]),
 ];
 

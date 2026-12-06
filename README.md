@@ -40,7 +40,7 @@ readers).
 - `> ` quoted line (`>` alone too); `>>> ` the rest quoted.
 - Callout: a quote starting `> [!KIND] title` (any case): `note`, `tip`,
   `important`, `warning`, `caution`, and jassdoc's tags: `param` (title:
-  the argument), `bug`, `patch`, `event`, `async`, `pure`, `commonai`. No
+  the argument), `bug`, `patch` (whose version, then it: `Blizzard 1.29`), `event`, `async`, `pure`, `effect`, `commonai`. No
   title: the kind's name (`CALLOUTS`: ru, en, zh).
 - ```` ```lang ```` … closed by as many backticks as opened (in a quote
   too, each line after `> `).
