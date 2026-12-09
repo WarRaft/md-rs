@@ -56,7 +56,7 @@ readers).
   `<author add>`, `<author rm>`, `<lang>`, `<translation>`, `<declaration>`,
   `<map>`, `<edit>`, `<sidebar>`: a book's tree, a list inside, read by
   website-rs `series.rs`; `<gamepath>`: the game's path an asset
-  replaces, the asset store's): at a line's start of the document's own level (not
+  replaces, the asset store's; `<model>`, `<texture>`: the post is one): at a line's start of the document's own level (not
   in quotes or code), `<name>` to `</name>` across lines; the rest of its
   line is text. Not shown in the text.
 - Other lines together: one run of inline text (spans cross lines).
