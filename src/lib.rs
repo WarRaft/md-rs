@@ -93,7 +93,7 @@ pub const CALLOUTS: [(&str, [&str; 3]); 13] = [
 ];
 
 /// md.mjs's `META`: a post's elements.
-pub const META: [&str; 20] = ["title", "tags", "reply", "files", "preview", "minimap", "author", "tags add", "tags rm", "author add", "author rm", "lang", "translation", "declaration", "map", "edit", "sidebar", "gamepath", "model", "texture"];
+pub const META: [&str; 21] = ["title", "tags", "reply", "files", "preview", "minimap", "author", "tags add", "tags rm", "author add", "author rm", "lang", "translation", "declaration", "map", "edit", "sidebar", "gamepath", "replaces", "model", "texture"];
 
 /// The text as characters, md.mjs's string.
 struct Src(Vec<char>);
