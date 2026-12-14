@@ -184,3 +184,15 @@ fn a_link_with_no_text_named_by_what_it_links_to() {
     assert!(out.contains("Statements › If</a>") && out.contains("href=\"#loops\">Loops</a>"), "{out}");
     assert!(out.contains(">https://x.org</a>"), "{out}");
 }
+
+/// Items on a quote's lines: one list (numbered on), till a line that
+/// isn't its item.
+#[test]
+fn a_list_in_a_quote() {
+    let out = h("> [!NOTE]\n> 1. a\n> 2. b\n> 3. c");
+    assert_eq!(out.matches("<ol").count(), 1, "{out}");
+    assert_eq!(out.matches("<li").count(), 3, "{out}");
+    assert_eq!(h("> 1. a\n> text\n> 2. b").matches("<ol").count(), 2);
+    let out = h("> 1. a\n> - b");
+    assert!(out.contains("<ol") && out.contains("<ul"), "{out}");
+}

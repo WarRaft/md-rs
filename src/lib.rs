@@ -695,6 +695,21 @@ fn percent_decode(s: &str) -> Option<String> {
     String::from_utf8(out).ok()
 }
 
+/// A quote's `parts` end with a list (and its line's newline, taken off
+/// then) that `line`, the next line's blocks, goes on: that list.
+fn list_going_on<'a>(parts: &'a mut Vec<Part>, line: &[Part]) -> Option<&'a mut Node> {
+    let [Part::Node(next)] = line else { return None };
+    let [.., Part::Node(last), Part::Text(..)] = parts.as_slice() else { return None };
+    if !matches!(next.kind, Kind::List { .. }) || last.kind != next.kind {
+        return None;
+    }
+    parts.pop();
+    match parts.last_mut() {
+        Some(Part::Node(n)) => Some(n),
+        _ => None,
+    }
+}
+
 /// A quoted line (`> …`, or `>` alone).
 fn quoted(s: &Src, (a, b): (usize, usize)) -> bool {
     s.starts(a, "> ") || (s.at(a) == Some('>') && a + 1 == b)
@@ -856,8 +871,17 @@ fn blocks(s: &Src, from: usize, to: usize, quotes: bool, top: bool) -> Vec<Part>
                         qb = eb;
                     }
                 } else {
-                    q.parts.push(Part::Mark(qa, m));
-                    q.parts.extend(blocks(s, m, qb, false, false));
+                    let line = blocks(s, m, qb, false, false);
+                    if let Some(list) = list_going_on(&mut q.parts, &line) {
+                        // An item after an item: the same list's.
+                        list.parts.push(Part::Text(qa - 1, qa));
+                        list.parts.push(Part::Mark(qa, m));
+                        list.parts.extend(line.into_iter().flat_map(|p| if let Part::Node(l) = p { l.parts } else { Vec::new() }));
+                        list.to = qb;
+                    } else {
+                        q.parts.push(Part::Mark(qa, m));
+                        q.parts.extend(line);
+                    }
                 }
                 q.to = qb;
                 k += 1;

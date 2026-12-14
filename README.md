@@ -36,7 +36,7 @@ readers).
 - `# `, `## `, `### ` headings (id: `slug` of the words; repeats `-2`,
   `-3` …); `-# ` small text.
 - `- `, `* `, `1. ` list items (two spaces a level); consecutive items a
-  list, ordered as its first.
+  list, ordered as its first (in a quote too, each line its `> `).
 - `> ` quoted line (`>` alone too); `>>> ` the rest quoted.
 - Callout: a quote starting `> [!KIND] title` (any case): `note`, `tip`,
   `important`, `warning`, `caution`, and jassdoc's tags: `param` (title:
