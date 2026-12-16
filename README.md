@@ -58,7 +58,8 @@ readers).
   `<map>`, `<edit>`, `<sidebar>`: a book's tree, a list inside, read by
   website-rs `series.rs`; `<gamepath>`: the game's path an asset
   replaces, the asset store's (the game's files only); `<replaces>`: the
-  textures (their posts) a texture can stand for; `<model>`, `<texture>`: the post is one): at a line's start of the document's own level (not
+  textures (their posts) a texture can stand for; `<bundle>`: what the
+  post's files are for, website-rs `bundles.rs`; `<model>`, `<texture>`: the post is one): at a line's start of the document's own level (not
   in quotes or code), `<name>` to `</name>` across lines; the rest of its
   line is text. Not shown in the text.
 - Other lines together: one run of inline text (spans cross lines).
